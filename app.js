@@ -13,6 +13,8 @@ const app = document.querySelector("#app");
 const titleNode = document.querySelector("#viewTitle");
 const eyebrowNode = document.querySelector("#viewEyebrow");
 const navItems = [...document.querySelectorAll(".nav-item")];
+const opsToggle = document.querySelector("#opsToggle");
+const opsPanel = document.querySelector("#opsPanel");
 const seedButton = document.querySelector("#seedButton");
 const exportButton = document.querySelector("#exportButton");
 
@@ -92,7 +94,7 @@ function createSeedState() {
       productId: "prd-1",
       quantity: 26,
       unitPrice: 58,
-      note: "开场演示补货",
+      note: "首批常备库存补货",
       timestamp: now - 1000 * 60 * 60 * 48,
     }),
     createOrder({
@@ -349,11 +351,13 @@ function renderList(items) {
         .map(
           (item) => `
             <article class="list-row">
-              <div>
-                <p class="item-title">${item.title}</p>
+              <div class="list-main">
+                <div class="list-head">
+                  <p class="item-title">${item.title}</p>
+                  <div class="list-trailing">${item.trailing}</div>
+                </div>
                 <p class="item-meta">${item.meta}</p>
               </div>
-              <div>${item.trailing}</div>
             </article>
           `
         )
@@ -367,55 +371,53 @@ function renderDashboard(root) {
   const lowStock = inventoryRows.filter((item) => item.quantity <= item.safetyStock);
   const inventoryAmount = inventoryRows.reduce((sum, item) => sum + item.quantity * item.costPrice, 0);
   const totalSales = state.salesOrders.reduce((sum, item) => sum + item.totalAmount, 0);
+  const stockUnits = inventoryRows.reduce((sum, item) => sum + item.quantity, 0);
 
   root.querySelector("#metricsGrid").innerHTML = [
     {
-      label: "商品总数",
-      value: `${state.products.length}`,
-      note: `供应商 ${state.suppliers.length} 家 / 客户 ${state.customers.length} 家`,
-    },
-    {
-      label: "库存件数",
-      value: `${inventoryRows.reduce((sum, item) => sum + item.quantity, 0)}`,
-      note: "当前可用库存总量",
+      label: "可用库存",
+      value: `${stockUnits}`,
+      note: `在库商品 ${state.products.length} 种`,
     },
     {
       label: "库存货值",
       value: formatCurrency(inventoryAmount),
-      note: "按采购价估算",
+      note: `供应商 ${state.suppliers.length} 家`,
     },
     {
-      label: "累计销售额",
-      value: formatCurrency(totalSales),
-      note: "演示期内销售单合计",
+      label: "待补货",
+      value: `${lowStock.length}`,
+      note: `累计销售 ${formatCurrency(totalSales)}`,
     },
   ]
     .map(
       (metric) => `
-        <article class="metric-card">
-          <p class="metric-label">${metric.label}</p>
+        <article class="metric-row">
+          <div class="metric-copy">
+            <p class="metric-label">${metric.label}</p>
+            <p class="metric-note">${metric.note}</p>
+          </div>
           <p class="metric-value">${metric.value}</p>
-          <p class="metric-note">${metric.note}</p>
         </article>
       `
     )
     .join("");
 
   root.querySelector("#lowStockList").innerHTML = renderList(
-    lowStock.map((item) => ({
-      title: `${item.name} (${item.sku})`,
-      meta: `当前 ${item.quantity}${item.unit} / 安全库存 ${item.safetyStock}${item.unit}`,
+    lowStock.slice(0, 5).map((item) => ({
+      title: item.name,
+      meta: `${item.sku} · 当前 ${item.quantity}${item.unit} · 安全 ${item.safetyStock}${item.unit}`,
       trailing: `<span class="status-chip warn">需补货</span>`,
     }))
   );
 
   root.querySelector("#recentLogs").innerHTML = renderList(
-    state.inventoryLogs.slice(0, 6).map((log) => {
+    state.inventoryLogs.slice(0, 5).map((log) => {
       const product = getProduct(log.productId);
       return {
-        title: `${log.type === "IN" ? "入库" : "出库"} · ${product?.name || "-"}`,
-        meta: `${formatDate(log.timestamp)} · ${log.quantity}${product?.unit || ""} · ${formatCurrency(log.unitPrice)}`,
-        trailing: `<span class="type-chip ${log.type === "IN" ? "in" : "out"}">${log.type}</span>`,
+        title: product?.name || "-",
+        meta: `${log.type} · ${formatDate(log.timestamp)} · ${log.quantity}${product?.unit || ""} · ${formatCurrency(log.unitPrice)}`,
+        trailing: "",
       };
     })
   );
@@ -434,10 +436,25 @@ function renderProducts(root) {
 
     tableNode.innerHTML = renderTable(
       [
-        { label: "商品", render: (row) => `<strong>${row.name}</strong><br><span class="item-meta">${row.sku}</span>` },
-        { label: "分类", render: (row) => row.category },
-        { label: "库存", render: (row) => `<span class="qty">${row.quantity} ${row.unit}</span>` },
-        { label: "售价", render: (row) => `<span class="money">${formatCurrency(row.salePrice)}</span>` },
+        {
+          label: "商品",
+          render: (row) => `
+            <div class="cell-stack">
+              <p class="cell-main">${row.name}</p>
+              <p class="cell-sub">${row.sku} · ${row.category} · ${row.unit}</p>
+            </div>
+          `,
+        },
+        { label: "库存", render: (row) => `<span class="cell-emphasis qty">${row.quantity} ${row.unit}</span>` },
+        {
+          label: "价格",
+          render: (row) => `
+            <div class="cell-stack compact">
+              <p class="cell-main money">${formatCurrency(row.salePrice)}</p>
+              <p class="cell-sub">进价 ${formatCurrency(row.costPrice)}</p>
+            </div>
+          `,
+        },
         {
           label: "状态",
           render: (row) =>
@@ -490,12 +507,25 @@ function renderPurchase(root) {
 
   tableNode.innerHTML = renderTable(
     [
-      { label: "单号", render: (row) => row.id.toUpperCase() },
-      { label: "供应商", render: (row) => getPartnerName("purchase", row.partnerId) },
-      { label: "商品", render: (row) => getProduct(row.productId)?.name || "-" },
-      { label: "数量", render: (row) => `${row.quantity}` },
-      { label: "金额", render: (row) => formatCurrency(row.totalAmount) },
-      { label: "时间", render: (row) => formatDate(row.timestamp) },
+      {
+        label: "采购单",
+        render: (row) => `
+          <div class="cell-stack">
+            <p class="cell-main">${getProduct(row.productId)?.name || "-"}</p>
+            <p class="cell-sub">${row.id.toUpperCase()} · ${getPartnerName("purchase", row.partnerId)}</p>
+          </div>
+        `,
+      },
+      { label: "数量", render: (row) => `<span class="cell-emphasis qty">${row.quantity}</span>` },
+      {
+        label: "金额",
+        render: (row) => `
+          <div class="cell-stack compact">
+            <p class="cell-main money">${formatCurrency(row.totalAmount)}</p>
+            <p class="cell-sub">${formatDate(row.timestamp)}</p>
+          </div>
+        `,
+      },
     ],
     state.purchaseOrders
   );
@@ -543,12 +573,25 @@ function renderSales(root) {
 
   tableNode.innerHTML = renderTable(
     [
-      { label: "单号", render: (row) => row.id.toUpperCase() },
-      { label: "客户", render: (row) => getPartnerName("sales", row.partnerId) },
-      { label: "商品", render: (row) => getProduct(row.productId)?.name || "-" },
-      { label: "数量", render: (row) => `${row.quantity}` },
-      { label: "金额", render: (row) => formatCurrency(row.totalAmount) },
-      { label: "时间", render: (row) => formatDate(row.timestamp) },
+      {
+        label: "销售单",
+        render: (row) => `
+          <div class="cell-stack">
+            <p class="cell-main">${getProduct(row.productId)?.name || "-"}</p>
+            <p class="cell-sub">${row.id.toUpperCase()} · ${getPartnerName("sales", row.partnerId)}</p>
+          </div>
+        `,
+      },
+      { label: "数量", render: (row) => `<span class="cell-emphasis qty">${row.quantity}</span>` },
+      {
+        label: "金额",
+        render: (row) => `
+          <div class="cell-stack compact">
+            <p class="cell-main money">${formatCurrency(row.totalAmount)}</p>
+            <p class="cell-sub">${formatDate(row.timestamp)}</p>
+          </div>
+        `,
+      },
     ],
     state.salesOrders
   );
@@ -600,13 +643,26 @@ function renderSales(root) {
 function renderInventory(root) {
   root.querySelector("#inventoryTable").innerHTML = renderTable(
     [
-      { label: "商品", render: (row) => `<strong>${row.name}</strong><br><span class="item-meta">${row.sku}</span>` },
-      { label: "分类", render: (row) => row.category },
-      { label: "单位", render: (row) => row.unit },
-      { label: "当前库存", render: (row) => `<span class="qty">${row.quantity}</span>` },
-      { label: "安全库存", render: (row) => `${row.safetyStock}` },
       {
-        label: "库存状态",
+        label: "商品",
+        render: (row) => `
+          <div class="cell-stack">
+            <p class="cell-main">${row.name}</p>
+            <p class="cell-sub">${row.sku} · ${row.category}</p>
+          </div>
+        `,
+      },
+      {
+        label: "库存",
+        render: (row) => `
+          <div class="cell-stack compact">
+            <p class="cell-main qty">${row.quantity} ${row.unit}</p>
+            <p class="cell-sub">安全库存 ${row.safetyStock}</p>
+          </div>
+        `,
+      },
+      {
+        label: "状态",
         render: (row) =>
           row.stockStatus === "warn"
             ? `<span class="status-chip warn">低于警戒</span>`
@@ -620,12 +676,28 @@ function renderInventory(root) {
 function renderLogs(root) {
   root.querySelector("#logsTable").innerHTML = renderTable(
     [
-      { label: "时间", render: (row) => formatDate(row.timestamp) },
-      { label: "类型", render: (row) => `<span class="type-chip ${row.type === "IN" ? "in" : "out"}">${row.type}</span>` },
-      { label: "商品", render: (row) => getProduct(row.productId)?.name || "-" },
-      { label: "数量", render: (row) => `${row.quantity}` },
-      { label: "单价", render: (row) => formatCurrency(row.unitPrice) },
-      { label: "备注", render: (row) => row.note || "-" },
+      {
+        label: "流水",
+        render: (row) => `
+          <div class="cell-stack">
+            <p class="cell-main">${getProduct(row.productId)?.name || "-"}</p>
+            <p class="cell-sub">${formatDate(row.timestamp)} · ${row.note || "库存变动"}</p>
+          </div>
+        `,
+      },
+      {
+        label: "变动",
+        render: (row) => `
+          <div class="cell-inline">
+            <span class="type-chip ${row.type === "IN" ? "in" : "out"}">${row.type}</span>
+            <span class="cell-emphasis qty">${row.quantity}</span>
+          </div>
+        `,
+      },
+      {
+        label: "单价",
+        render: (row) => `<span class="money">${formatCurrency(row.unitPrice)}</span>`,
+      },
     ],
     state.inventoryLogs
   );
@@ -658,11 +730,32 @@ navItems.forEach((item) => {
   });
 });
 
+function setOpsPanel(open) {
+  opsPanel.hidden = !open;
+  opsToggle.setAttribute("aria-expanded", String(open));
+}
+
+opsToggle.addEventListener("click", (event) => {
+  event.stopPropagation();
+  setOpsPanel(opsPanel.hidden);
+});
+
+opsPanel.addEventListener("click", (event) => {
+  event.stopPropagation();
+});
+
+document.addEventListener("click", () => {
+  if (!opsPanel.hidden) {
+    setOpsPanel(false);
+  }
+});
+
 seedButton.addEventListener("click", () => {
   state = createSeedState();
   persist(state);
   renderActiveView();
-  showToast("演示数据已恢复");
+  setOpsPanel(false);
+  showToast("基础数据已初始化");
 });
 
 exportButton.addEventListener("click", () => {
@@ -682,10 +775,11 @@ exportButton.addEventListener("click", () => {
   const url = URL.createObjectURL(blob);
   const anchor = document.createElement("a");
   anchor.href = url;
-  anchor.download = `erp-demo-snapshot-${Date.now()}.json`;
+  anchor.download = `inventory-snapshot-${Date.now()}.json`;
   anchor.click();
   URL.revokeObjectURL(url);
-  showToast("演示快照已导出");
+  setOpsPanel(false);
+  showToast("数据快照已导出");
 });
 
 renderActiveView();

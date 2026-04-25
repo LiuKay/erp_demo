@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>仓序 Demo</title>
+    <title>仓序</title>
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
@@ -12,36 +12,36 @@
         <div class="brand">
           <div class="brand-mark" aria-hidden="true">C</div>
           <div>
-            <p class="eyebrow">DEMO ERP</p>
+            <p class="eyebrow">库存运营</p>
             <h1>仓序</h1>
           </div>
         </div>
 
         <nav class="nav" aria-label="主导航">
-          <button class="nav-item is-active" data-view="dashboard" aria-label="首页看板">
+          <button class="nav-item is-active" data-view="dashboard" data-short="看板" aria-label="首页看板">
             <span>首页看板</span>
           </button>
-          <button class="nav-item" data-view="products" aria-label="商品管理">
+          <button class="nav-item" data-view="products" data-short="商品" aria-label="商品管理">
             <span>商品管理</span>
           </button>
-          <button class="nav-item" data-view="purchase" aria-label="采购入库">
+          <button class="nav-item" data-view="purchase" data-short="入库" aria-label="采购入库">
             <span>采购入库</span>
           </button>
-          <button class="nav-item" data-view="sales" aria-label="销售出库">
+          <button class="nav-item" data-view="sales" data-short="出库" aria-label="销售出库">
             <span>销售出库</span>
           </button>
-          <button class="nav-item" data-view="inventory" aria-label="库存查询">
+          <button class="nav-item" data-view="inventory" data-short="库存" aria-label="库存查询">
             <span>库存查询</span>
           </button>
-          <button class="nav-item" data-view="logs" aria-label="库存流水">
+          <button class="nav-item" data-view="logs" data-short="流水" aria-label="库存流水">
             <span>库存流水</span>
           </button>
         </nav>
 
         <section class="sidebar-panel">
-          <p class="panel-label">演示提示</p>
+          <p class="panel-label">运营提醒</p>
           <p class="panel-copy">
-            先做一笔采购入库，再做一笔销售出库，然后切到库存与流水页看变化。
+            关注低库存商品、最近入出库动作以及当日库存变化，优先处理异常波动。
           </p>
         </section>
       </aside>
@@ -52,9 +52,13 @@
             <p class="eyebrow" id="viewEyebrow">今日概览</p>
             <h2 id="viewTitle">首页看板</h2>
           </div>
-          <div class="topbar-actions">
-            <button id="seedButton" class="secondary-button" type="button">恢复演示数据</button>
-            <button id="exportButton" class="ghost-button" type="button">导出演示快照</button>
+          <div class="topbar-actions topbar-tools">
+            <button id="opsToggle" class="icon-button" type="button" aria-label="系统操作" aria-expanded="false">⋯</button>
+            <div id="opsPanel" class="ops-panel" hidden>
+              <p class="ops-title">系统操作</p>
+              <button id="seedButton" class="ops-item" type="button">数据初始化</button>
+              <button id="exportButton" class="ops-item" type="button">导出数据快照</button>
+            </div>
           </div>
         </header>
 
@@ -236,7 +240,7 @@
               </div>
               <label>
                 <span>备注</span>
-                <textarea name="note" rows="3" placeholder="如：演示厅出样 / 老客户补货"></textarea>
+                <textarea name="note" rows="3" placeholder="如：门店出样 / 老客户补货"></textarea>
               </label>
               <button class="primary-button" type="submit">提交出库</button>
             </form>
