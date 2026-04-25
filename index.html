@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>仓序 Demo</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div class="shell">
+      <aside class="sidebar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">C</div>
+          <div>
+            <p class="eyebrow">DEMO ERP</p>
+            <h1>仓序</h1>
+          </div>
+        </div>
+
+        <nav class="nav" aria-label="主导航">
+          <button class="nav-item is-active" data-view="dashboard" aria-label="首页看板">
+            <span>首页看板</span>
+          </button>
+          <button class="nav-item" data-view="products" aria-label="商品管理">
+            <span>商品管理</span>
+          </button>
+          <button class="nav-item" data-view="purchase" aria-label="采购入库">
+            <span>采购入库</span>
+          </button>
+          <button class="nav-item" data-view="sales" aria-label="销售出库">
+            <span>销售出库</span>
+          </button>
+          <button class="nav-item" data-view="inventory" aria-label="库存查询">
+            <span>库存查询</span>
+          </button>
+          <button class="nav-item" data-view="logs" aria-label="库存流水">
+            <span>库存流水</span>
+          </button>
+        </nav>
+
+        <section class="sidebar-panel">
+          <p class="panel-label">演示提示</p>
+          <p class="panel-copy">
+            先做一笔采购入库，再做一笔销售出库，然后切到库存与流水页看变化。
+          </p>
+        </section>
+      </aside>
+
+      <main class="main">
+        <header class="topbar">
+          <div>
+            <p class="eyebrow" id="viewEyebrow">今日概览</p>
+            <h2 id="viewTitle">首页看板</h2>
+          </div>
+          <div class="topbar-actions">
+            <button id="seedButton" class="secondary-button" type="button">恢复演示数据</button>
+            <button id="exportButton" class="ghost-button" type="button">导出演示快照</button>
+          </div>
+        </header>
+
+        <section id="app" class="view-shell" aria-live="polite"></section>
+      </main>
+    </div>
+
+    <template id="dashboard-template">
+      <section class="view dashboard-view">
+        <div class="metrics-grid" id="metricsGrid"></div>
+
+        <div class="two-column">
+          <section class="paper-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">库存警戒</p>
+                <h3>低库存商品</h3>
+              </div>
+            </div>
+            <div id="lowStockList"></div>
+          </section>
+
+          <section class="paper-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">最近动作</p>
+                <h3>最近库存流水</h3>
+              </div>
+            </div>
+            <div id="recentLogs"></div>
+          </section>
+        </div>
+      </section>
+    </template>
+
+    <template id="products-template">
+      <section class="view products-view">
+        <div class="split-layout">
+          <section class="paper-panel form-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">基础资料</p>
+                <h3>新增商品</h3>
+              </div>
+            </div>
+            <form id="productForm" class="stack-form">
+              <label>
+                <span>商品编码</span>
+                <input name="sku" type="text" placeholder="如 SKU-1006" required />
+              </label>
+              <label>
+                <span>商品名称</span>
+                <input name="name" type="text" placeholder="如 黄铜卷尺" required />
+              </label>
+              <div class="field-row">
+                <label>
+                  <span>分类</span>
+                  <input name="category" type="text" placeholder="五金" required />
+                </label>
+                <label>
+                  <span>单位</span>
+                  <input name="unit" type="text" placeholder="件" required />
+                </label>
+              </div>
+              <div class="field-row">
+                <label>
+                  <span>采购价</span>
+                  <input name="costPrice" type="number" min="0" step="0.01" required />
+                </label>
+                <label>
+                  <span>销售价</span>
+                  <input name="salePrice" type="number" min="0" step="0.01" required />
+                </label>
+              </div>
+              <label>
+                <span>安全库存</span>
+                <input name="safetyStock" type="number" min="0" step="1" required />
+              </label>
+              <button class="primary-button" type="submit">保存商品</button>
+            </form>
+          </section>
+
+          <section class="paper-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">商品清单</p>
+                <h3>当前商品</h3>
+              </div>
+              <input id="productSearch" class="compact-input" type="search" placeholder="搜索编码 / 名称" />
+            </div>
+            <div id="productTable"></div>
+          </section>
+        </div>
+      </section>
+    </template>
+
+    <template id="purchase-template">
+      <section class="view">
+        <div class="split-layout">
+          <section class="paper-panel form-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">入库动作</p>
+                <h3>新建采购入库单</h3>
+              </div>
+            </div>
+            <form id="purchaseForm" class="stack-form">
+              <div class="field-row">
+                <label>
+                  <span>供应商</span>
+                  <select name="supplierId" id="purchaseSupplier"></select>
+                </label>
+                <label>
+                  <span>商品</span>
+                  <select name="productId" id="purchaseProduct"></select>
+                </label>
+              </div>
+              <div class="field-row">
+                <label>
+                  <span>数量</span>
+                  <input name="quantity" type="number" min="1" step="1" required />
+                </label>
+                <label>
+                  <span>单价</span>
+                  <input name="unitPrice" type="number" min="0" step="0.01" required />
+                </label>
+              </div>
+              <label>
+                <span>备注</span>
+                <textarea name="note" rows="3" placeholder="如：用于下周门店陈列"></textarea>
+              </label>
+              <button class="primary-button" type="submit">提交入库</button>
+            </form>
+          </section>
+
+          <section class="paper-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">采购记录</p>
+                <h3>最近采购单</h3>
+              </div>
+            </div>
+            <div id="purchaseTable"></div>
+          </section>
+        </div>
+      </section>
+    </template>
+
+    <template id="sales-template">
+      <section class="view">
+        <div class="split-layout">
+          <section class="paper-panel form-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">出库动作</p>
+                <h3>新建销售出库单</h3>
+              </div>
+            </div>
+            <form id="salesForm" class="stack-form">
+              <div class="field-row">
+                <label>
+                  <span>客户</span>
+                  <select name="customerId" id="salesCustomer"></select>
+                </label>
+                <label>
+                  <span>商品</span>
+                  <select name="productId" id="salesProduct"></select>
+                </label>
+              </div>
+              <div class="field-row">
+                <label>
+                  <span>数量</span>
+                  <input name="quantity" type="number" min="1" step="1" required />
+                </label>
+                <label>
+                  <span>单价</span>
+                  <input name="unitPrice" type="number" min="0" step="0.01" required />
+                </label>
+              </div>
+              <label>
+                <span>备注</span>
+                <textarea name="note" rows="3" placeholder="如：演示厅出样 / 老客户补货"></textarea>
+              </label>
+              <button class="primary-button" type="submit">提交出库</button>
+            </form>
+          </section>
+
+          <section class="paper-panel">
+            <div class="section-head">
+              <div>
+                <p class="section-kicker">销售记录</p>
+                <h3>最近销售单</h3>
+              </div>
+            </div>
+            <div id="salesTable"></div>
+          </section>
+        </div>
+      </section>
+    </template>
+
+    <template id="inventory-template">
+      <section class="view">
+        <section class="paper-panel">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">实时库存</p>
+              <h3>库存查询</h3>
+            </div>
+          </div>
+          <div id="inventoryTable"></div>
+        </section>
+      </section>
+    </template>
+
+    <template id="logs-template">
+      <section class="view">
+        <section class="paper-panel">
+          <div class="section-head">
+            <div>
+              <p class="section-kicker">追溯视图</p>
+              <h3>库存流水</h3>
+            </div>
+          </div>
+          <div id="logsTable"></div>
+        </section>
+      </section>
+    </template>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>
